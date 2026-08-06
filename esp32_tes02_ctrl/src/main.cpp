@@ -111,6 +111,7 @@ static WebServer server(80);
 
 static String wifiSsid;
 static String wifiPass;
+static String extractorType = "es02";
 static String bleNamePrefix;
 static String bleLockedAddr;  // optional, makes control deterministic
 static String bleLockedName;  // display name selected during scan
@@ -258,6 +259,22 @@ static uint32_t gBleLastSetMs = 0;
 static uint32_t gLockedBackoffUntilMs = 0;
 static uint32_t gBleConnectedAtMs = 0;
 static uint32_t gBleLastActivityMs = 0;
+
+static String normalizeExtractorType(const String &raw) {
+  String s = raw;
+  s.trim();
+  s.toLowerCase();
+  if (s == "es003") s = "es03";
+  if (s == "es3") s = "es03";
+  if (s == "es03") return "es03";
+  return "es02";
+}
+
+static String defaultBlePrefixForExtractorType(const String &typeIn) {
+  String type = normalizeExtractorType(typeIn);
+  if (type == "es03") return "ES03";
+  return "TES02_";
+}
 static const uint32_t kBleIdleDisconnectMs = 12000;
 static const bool kBleReleaseAfterOn = true; // release BLE lock after ON so manual panel control stays responsive
 static bool gExtractorSessionActive = false;
@@ -3041,7 +3058,9 @@ static void loadConfig() {
   prefs.begin(kPrefsNs, true);
   wifiSsid = prefsGetStringDefault(prefs, "wifi_ssid", "");
   wifiPass = prefsGetStringDefault(prefs, "wifi_pass", "");
-  bleNamePrefix = prefsGetStringDefault(prefs, "ble_pref", "TES02_");
+  extractorType = normalizeExtractorType(prefsGetStringDefault(prefs, "ex_type", "es02"));
+  String defaultBlePrefix = defaultBlePrefixForExtractorType(extractorType);
+  bleNamePrefix = prefsGetStringDefault(prefs, "ble_pref", defaultBlePrefix.c_str());
   bleLockedAddr = prefsGetStringDefault(prefs, "ble_addr", "");
   bleLockedName = prefsGetStringDefault(prefs, "ble_name", "");
   bleBound = prefs.getBool("ble_bound", false);
@@ -3266,14 +3285,20 @@ static void saveWifi(const String &ssid, const String &pass) {
   wifiPass = pass;
 }
 
-static void saveBle(const String &namePrefix, const String &lockedAddr, const String &lockedName = "", bool bound = true) {
+static void saveBle(const String &typeIn, const String &namePrefix, const String &lockedAddr, const String &lockedName = "", bool bound = true) {
+  String nextType = normalizeExtractorType(typeIn);
+  String nextPrefix = namePrefix;
+  nextPrefix.trim();
+  if (nextPrefix.isEmpty()) nextPrefix = defaultBlePrefixForExtractorType(nextType);
   prefs.begin(kPrefsNs, false);
-  prefs.putString("ble_pref", namePrefix);
+  prefs.putString("ex_type", nextType);
+  prefs.putString("ble_pref", nextPrefix);
   prefs.putString("ble_addr", lockedAddr);
   prefs.putString("ble_name", lockedName);
   prefs.putBool("ble_bound", bound);
   prefs.end();
-  bleNamePrefix = namePrefix;
+  extractorType = nextType;
+  bleNamePrefix = nextPrefix;
   bleLockedAddr = lockedAddr;
   bleLockedName = lockedName;
   bleBound = bound;
@@ -4314,7 +4339,7 @@ static bool bleEnsureConnected(uint32_t scanMs = 4000) {
       return true;
     }
     // Locked address is stale. Drop it to avoid repeated slow attempts (often address-type mismatch).
-    saveBle(bleNamePrefix, "", "");
+    saveBle(extractorType, bleNamePrefix, "", "");
     bleSetConnectSource("locked_invalid");
     // Also keep a short runtime backoff.
     gLockedBackoffUntilMs = nowMs + 120000UL; // 2 minutes backoff
@@ -5304,6 +5329,9 @@ static void handleApiStatus() {
   body += (bleConnected ? "true" : "false");
   body += F(",\"ble_ok\":");
   body += (bleOk ? "true" : "false");
+  body += F(",\"extractor_type\":\"");
+  body += jsonEscape(extractorType);
+  body += F("\"");
   body += F(",\"ble_prefix\":\"");
   body += jsonEscape(bleNamePrefix);
   body += F("\",\"ble_locked_addr\":\"");
@@ -6274,6 +6302,9 @@ static void handleApiExtractorStatus() {
   body += (bleOk ? "true" : "false");
   body += F(",\"ble_bound\":");
   body += (bleBound ? "true" : "false");
+  body += F(",\"extractor_type\":\"");
+  body += jsonEscape(extractorType);
+  body += F("\"");
   body += F(",\"safe_mode\":");
   body += (gSafeMode ? "true" : "false");
   body += F(",\"h312_ble_priority\":");
@@ -6342,9 +6373,13 @@ static void handleApiExtractorCmdLog() {
 static void handleApiExtractorScan() {
   JsonDocument doc;
   uint32_t scanMs = 4000;
+  String reqType = extractorType;
+  String reqPrefix = bleNamePrefix;
   if (server.hasArg("plain")) {
     if (parseJsonBody(doc)) {
       scanMs = (uint32_t)(doc["scan_ms"] | scanMs);
+      reqType = normalizeExtractorType(doc["extractor_type"] | reqType);
+      reqPrefix = doc["prefix"] | reqPrefix;
     }
   }
   if (gSafeMode) {
@@ -6353,6 +6388,8 @@ static void handleApiExtractorScan() {
   }
   if (scanMs < 800) scanMs = 800;
   if (scanMs > 12000) scanMs = 12000;
+  reqPrefix.trim();
+  if (reqPrefix.isEmpty()) reqPrefix = defaultBlePrefixForExtractorType(reqType);
 
   NimBLEScan *scan = NimBLEDevice::getScan();
   scan->setActiveScan(true);
@@ -6376,7 +6413,7 @@ static void handleApiExtractorScan() {
     std::string name = dev.getName();
     if (name.empty()) continue;
     String s(name.c_str());
-    if (!bleNamePrefix.isEmpty() && !s.startsWith(bleNamePrefix)) continue;
+    if (!reqPrefix.isEmpty() && !s.startsWith(reqPrefix)) continue;
 
     if (!first) body += ',';
     first = false;
@@ -6386,6 +6423,9 @@ static void handleApiExtractorScan() {
     body += jsonEscape(String(dev.getAddress().toString().c_str()));
     body += F("\",\"rssi\":");
     body += String(dev.getRSSI());
+    body += F(",\"type\":\"");
+    body += jsonEscape(reqType);
+    body += F("\"");
     body += F("}");
   }
   body += F("]}");
@@ -6410,7 +6450,9 @@ static void handleApiExtractorSelect() {
   prefix.trim();
   addr.trim();
   name.trim();
-  saveBle(prefix, addr, name, true);
+  String type = normalizeExtractorType(doc["extractor_type"] | extractorType);
+  if (prefix.isEmpty()) prefix = defaultBlePrefixForExtractorType(type);
+  saveBle(type, prefix, addr, name, true);
   bleResetHandles(); // force reconnect using new config
   sendJson(200, "{\"ok\":true}");
 }
@@ -6559,6 +6601,9 @@ static void handleApiConfigGet() {
   body += String((uint32_t)slaveLightDefaultBrightness);
   body += F(",\"ble_bound\":");
   body += (bleBound ? "true" : "false");
+  body += F(",\"extractor_type\":\"");
+  body += jsonEscape(extractorType);
+  body += F("\"");
   body += F(",\"ble_prefix\":\"");
   body += jsonEscape(bleNamePrefix);
   body += F("\",\"ble_locked_addr\":\"");
@@ -6705,15 +6750,17 @@ static void handleApiConfigSet() {
                            changedPass ? 1 : 0);
     }
   }
-  if (!doc["ble_prefix"].isNull() || !doc["ble_locked_addr"].isNull() || !doc["ble_locked_name"].isNull()) {
+  if (!doc["extractor_type"].isNull() || !doc["ble_prefix"].isNull() || !doc["ble_locked_addr"].isNull() || !doc["ble_locked_name"].isNull()) {
+    String type = normalizeExtractorType(doc["extractor_type"] | extractorType);
     String prefix = doc["ble_prefix"] | bleNamePrefix;
     String addr = doc["ble_locked_addr"] | bleLockedAddr;
     String name = doc["ble_locked_name"] | bleLockedName;
     prefix.trim();
     addr.trim();
     name.trim();
+    if (prefix.isEmpty()) prefix = defaultBlePrefixForExtractorType(type);
     bool bound = (!addr.isEmpty() || !name.isEmpty());
-    saveBle(prefix, addr, name, bound);
+    saveBle(type, prefix, addr, name, bound);
     bleResetHandles();
   }
 
@@ -7476,7 +7523,8 @@ static void handleApiFactoryReset() {
   gBleLastRssi = -999;
   gBleLastTx = "";
   bleBound = false;
-  bleNamePrefix = "TES02_";
+  extractorType = "es02";
+  bleNamePrefix = defaultBlePrefixForExtractorType(extractorType);
   bleLockedAddr = "";
   bleLockedName = "";
   bleApplyDriverConfig();

@@ -60,6 +60,7 @@
                 <div class="hint" style="margin:0" data-i18n="label_lb_model">Model</div>
                 <div class="modelPills" role="group" aria-label="LB model select">
                   <button id="lbES02" type="button" class="modelBtn hidden" data-model="ES02" aria-pressed="false">ES02</button>
+                  <button id="lbES03" type="button" class="modelBtn hidden" data-model="ES03" aria-pressed="false">ES03</button>
                   <button id="lbT420D" type="button" class="modelBtn hidden" data-model="T420D" aria-pressed="false">T420D</button>
                   <button id="lbH312" type="button" class="modelBtn hidden" data-model="H312" aria-pressed="false">H310/H312</button>
                   <button id="btnAddDevice" type="button" class="modelBtn addEquipmentWide" aria-label="Add equipment" data-i18n-title="btn_add_device" title="Add equipment">Add equipment</button>
@@ -136,7 +137,7 @@
                 <div id="extractorTile" class="inset deviceTile" aria-label="Extractor">
                   <div class="labelRow">
                     <div class="label labelWithSignal">
-                      <span data-i18n="section_extractor_reg">Extractor (ES02)</span>
+                      <span id="extractorSectionTitle" data-i18n="section_extractor_reg">Extractor (ES02)</span>
                       <span id="extractorBleSignal" class="statusSignal ble off" role="img" aria-label="BLE signal">
                         <span class="node"></span>
                         <span class="ring r1"></span>
@@ -149,7 +150,7 @@
                     <div class="list" style="margin-top:8px;">
                       <div class="listItem">
                         <div class="liLeft">
-                          <div class="liName" data-i18n="label_extractor">Extractor</div>
+                          <div id="extractorSavedLabel" class="liName" data-i18n="label_extractor">Extractor</div>
                         </div>
                         <div class="extractorMetaPills">
                           <span id="extractorSavedName" class="pill cyan" style="font-family:var(--mono)">ES02_</span>
@@ -809,6 +810,7 @@
         <div class="hint" data-i18n="add_device_aixun_group">Aixun equipment</div>
         <div class="btnRow" style="justify-content:center;flex-wrap:wrap">
           <button type="button" class="pillBtn gray addDeviceChoice" data-add-device="aixun_es02" data-i18n="add_device_es02">ES02</button>
+          <button type="button" class="pillBtn gray addDeviceChoice" data-add-device="aixun_es03">ES03</button>
           <button type="button" class="pillBtn gray addDeviceChoice" data-add-device="aixun_t420d" data-i18n="add_device_t420d">T420D</button>
           <button type="button" class="pillBtn gray addDeviceChoice" data-add-device="aixun_h310_h312" data-i18n="add_device_h310_h312">H310/H312</button>
         </div>

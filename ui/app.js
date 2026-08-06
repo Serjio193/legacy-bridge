@@ -1692,6 +1692,7 @@
         const extractorTile = document.getElementById("extractorTile");
         const hotAirTile = document.getElementById("hotAirTile");
         const btnES02 = document.getElementById("lbES02");
+        const btnES03 = document.getElementById("lbES03");
         const btnT420D = document.getElementById("lbT420D");
         const btnH312 = document.getElementById("lbH312");
         const btnAddDevice = document.getElementById("btnAddDevice");
@@ -1761,13 +1762,21 @@
           });
           return devices;
         }
-        function renderLBButtons(es02On, t420dOn, h312On) {
+        function activeExtractorType() {
+          if (btnES03 && btnES03.classList.contains("active")) return "es03";
+          return "es02";
+        }
+        function renderLBButtons(es02On, es03On, t420dOn, h312On) {
           const esp32Devices = renderEsp32TopButtons();
-          const anyAixun = !!(es02On || t420dOn || h312On);
+          const anyAixun = !!(es02On || es03On || t420dOn || h312On);
           const anyEquipment = anyAixun || esp32Devices.length > 0;
           if (btnES02) {
             setTogglePressed(btnES02, !!es02On);
             btnES02.classList.toggle("hidden", !es02On);
+          }
+          if (btnES03) {
+            setTogglePressed(btnES03, !!es03On);
+            btnES03.classList.toggle("hidden", !es03On);
           }
           if (btnT420D) {
             setTogglePressed(btnT420D, !!t420dOn);
@@ -1792,9 +1801,12 @@
         function renderDeviceTileVisibility() {
           const lbEnabled = isLBEnabled();
           const slaveMode = isSlaveDeviceMode(getLocalDeviceMode());
-          const es02Enabled = !!(btnES02 && btnES02.classList.contains("active"));
+          const extractorEnabled = !!(
+            (btnES02 && btnES02.classList.contains("active")) ||
+            (btnES03 && btnES03.classList.contains("active"))
+          );
           const h312Enabled = !!(btnH312 && btnH312.classList.contains("active"));
-          if (extractorTile) extractorTile.classList.toggle("hidden", slaveMode || !lbEnabled || !es02Enabled);
+          if (extractorTile) extractorTile.classList.toggle("hidden", slaveMode || !lbEnabled || !extractorEnabled);
           if (hotAirTile) hotAirTile.classList.toggle("hidden", slaveMode || !lbEnabled || !h312Enabled);
         }
         function readH312SlotCount() {
@@ -2152,6 +2164,7 @@
         function getAddedDevices() {
           const out = [];
           if (loadStr("alb_lb_es02", "0") === "1") out.push({ type: "aixun_es02", label: "ES02" });
+          if (loadStr("alb_lb_es03", "0") === "1") out.push({ type: "aixun_es03", label: "ES03" });
           if (loadStr("alb_lb_t420d", "0") === "1") out.push({ type: "aixun_t420d", label: "T420D" });
           if (loadStr("alb_lb_h312", "0") === "1") out.push({ type: "aixun_h310_h312", label: "H310/H312" });
           getAddedEsp32Devices().forEach((d) => {
@@ -2831,6 +2844,7 @@
         function renderEquipmentState() {
           renderLBButtons(
             loadStr("alb_lb_es02", "0") === "1",
+            loadStr("alb_lb_es03", "0") === "1",
             loadStr("alb_lb_t420d", "0") === "1",
             loadStr("alb_lb_h312", "0") === "1"
           );
@@ -2839,11 +2853,15 @@
           renderLogicVisibility();
         }
         let es02 = loadStr("alb_lb_es02", "");
+        let es03 = loadStr("alb_lb_es03", "");
         let t420d = loadStr("alb_lb_t420d", "");
         let h312 = loadStr("alb_lb_h312", "");
         const legacy = loadStr("alb_lb_model", "");
         if (es02 !== "0" && es02 !== "1") {
           es02 = "0";
+        }
+        if (es03 !== "0" && es03 !== "1") {
+          es03 = "0";
         }
         if (t420d !== "0" && t420d !== "1") {
           t420d = legacy ? ((legacy === "H312") ? "0" : "1") : "0";
@@ -2852,9 +2870,12 @@
           h312 = (legacy === "H312") ? "1" : "0";
         }
         if (es02 !== "0" && es02 !== "1") es02 = "0";
+        if (es03 !== "0" && es03 !== "1") es03 = "0";
         if (t420d !== "0" && t420d !== "1") t420d = "0";
         if (h312 !== "0" && h312 !== "1") h312 = "0";
+        if (es02 === "1" && es03 === "1") es03 = "0";
         save("alb_lb_es02", es02);
+        save("alb_lb_es03", es03);
         save("alb_lb_t420d", t420d);
         save("alb_lb_h312", h312);
         renderEquipmentState();
@@ -2897,7 +2918,14 @@
         if (addDeviceSaveBtn) addDeviceSaveBtn.addEventListener("click", () => {
           if (!addDeviceType) return;
           const customName = String((addDeviceCustomName && addDeviceCustomName.value) || "").trim();
-          if (addDeviceType === "aixun_es02") save("alb_lb_es02", "1");
+          if (addDeviceType === "aixun_es02") {
+            save("alb_lb_es02", "1");
+            save("alb_lb_es03", "0");
+          }
+          if (addDeviceType === "aixun_es03") {
+            save("alb_lb_es02", "0");
+            save("alb_lb_es03", "1");
+          }
           if (addDeviceType === "aixun_t420d") save("alb_lb_t420d", "1");
           if (addDeviceType === "aixun_h310_h312") save("alb_lb_h312", "1");
           if (addDeviceType.startsWith("esp32_")) {
@@ -2914,6 +2942,7 @@
         }
         function removeDevice(type) {
           if (type === "aixun_es02") save("alb_lb_es02", "0");
+          if (type === "aixun_es03") save("alb_lb_es03", "0");
           if (type === "aixun_t420d") save("alb_lb_t420d", "0");
           if (type === "aixun_h310_h312") save("alb_lb_h312", "0");
           removeEsp32Device(type);
@@ -2954,6 +2983,15 @@
           btnES02.addEventListener("click", () => {
             const next = btnES02.classList.contains("active") ? "0" : "1";
             save("alb_lb_es02", next);
+            if (next === "1") save("alb_lb_es03", "0");
+            renderEquipmentState();
+          });
+        }
+        if (btnES03) {
+          btnES03.addEventListener("click", () => {
+            const next = btnES03.classList.contains("active") ? "0" : "1";
+            save("alb_lb_es03", next);
+            if (next === "1") save("alb_lb_es02", "0");
             renderEquipmentState();
           });
         }
@@ -5191,6 +5229,7 @@
       function initExtractorPicker() {
         const KEY_NAME = "alb_extractor_name";
         const KEY_ADDR = "alb_extractor_addr";
+        const KEY_TYPE = "alb_extractor_type";
         const KEY_LAST_SCAN = "alb_extractor_last_scan";
         const KEY_LAST_SCAN_DEVICES = "alb_extractor_last_scan_devices";
         const KEY_LAST_SCAN_VALID = "alb_extractor_last_scan_valid";
@@ -5202,7 +5241,9 @@
         const singleWrap = document.getElementById("extractorSingleWrap");
         const multiWrap = document.getElementById("extractorMultiWrap");
         const savedNameEl = document.getElementById("extractorSavedName");
+        const savedLabelEl = document.getElementById("extractorSavedLabel");
         const singleNameEl = document.getElementById("extractorSingleName");
+        const titleEl = document.getElementById("extractorSectionTitle");
         const pickListEl = document.getElementById("extractorPickList");
         const speedEl = document.getElementById("extractorSpeedPill");
         const bleSignalEl = document.getElementById("extractorBleSignal");
@@ -5228,10 +5269,43 @@
         function saveStr(key, v) {
           try { localStorage.setItem(key, String(v)); } catch (_) {}
         }
+        function normalizeExtractorType(raw) {
+          const s = String(raw || "").trim().toLowerCase();
+          if (s === "es003") return "es03";
+          if (s === "es03") return "es03";
+          return "es02";
+        }
+        function currentExtractorType() {
+          if (loadStr("alb_lb_es03", "0") === "1") return "es03";
+          return normalizeExtractorType(loadStr(KEY_TYPE, activeExtractorType()));
+        }
+        function extractorTypeLabel(type) {
+          return normalizeExtractorType(type) === "es03" ? "ES03" : "ES02";
+        }
+        function extractorTypePrefix(type) {
+          return normalizeExtractorType(type) === "es03" ? "ES03" : "TES02_";
+        }
+        function refreshExtractorLabels(typeIn) {
+          const type = normalizeExtractorType(typeIn);
+          const label = extractorTypeLabel(type);
+          if (titleEl) titleEl.textContent = `Extractor (${label})`;
+          if (savedLabelEl) savedLabelEl.textContent = label;
+        }
+        function syncExtractorUiType(typeIn) {
+          const type = normalizeExtractorType(typeIn);
+          saveStr(KEY_TYPE, type);
+          try {
+            localStorage.setItem("alb_lb_es02", type === "es02" ? "1" : "0");
+            localStorage.setItem("alb_lb_es03", type === "es03" ? "1" : "0");
+          } catch (_) {}
+          if (typeof renderEquipmentState === "function") renderEquipmentState();
+          refreshExtractorLabels(type);
+        }
         function dropExtractorLocalBinding() {
           try {
             localStorage.removeItem(KEY_NAME);
             localStorage.removeItem(KEY_ADDR);
+            localStorage.removeItem(KEY_TYPE);
             localStorage.removeItem(KEY_LAST_SCAN);
             localStorage.removeItem(KEY_LAST_SCAN_DEVICES);
             localStorage.removeItem(KEY_LAST_SCAN_VALID);
@@ -5240,19 +5314,23 @@
         }
         function publicExtractorName(raw) {
           const s = String(raw || "").trim();
-          if (!s) return "ES02";
+          if (!s) return extractorTypeLabel(currentExtractorType());
           const up = s.toUpperCase();
           if (up.startsWith("TES02") || up.startsWith("ES02")) return "ES02";
+          if (up.startsWith("ES03")) return "ES03";
           return s;
         }
         async function syncExtractorBindingFromDevice() {
           const cfg = await apiJson("/api/config", { method: "GET", timeout_ms: 5000 });
           if (!cfg || !cfg.ok) return;
+          const type = normalizeExtractorType(cfg.extractor_type || currentExtractorType());
+          syncExtractorUiType(type);
           const bound = !!cfg.ble_bound;
           const devName = String(cfg.ble_locked_name || "").trim();
           const devAddr = String(cfg.ble_locked_addr || "").trim();
           if (!bound || (!devName && !devAddr)) {
             dropExtractorLocalBinding();
+            syncExtractorUiType(type);
             return;
           }
           if (devName) saveStr(KEY_NAME, devName);
@@ -5354,6 +5432,7 @@
           }
         }
         function showSaved(name) {
+          refreshExtractorLabels(currentExtractorType());
           if (savedNameEl) savedNameEl.textContent = publicExtractorName(name);
           savedWrap.classList.remove("hidden");
           searchWrap.classList.add("hidden");
@@ -5363,6 +5442,7 @@
           refreshExtractorSpeed().catch(() => {});
         }
         function showSearch() {
+          refreshExtractorLabels(currentExtractorType());
           savedWrap.classList.add("hidden");
           searchWrap.classList.remove("hidden");
           resultsWrap.classList.add("hidden");
@@ -5374,17 +5454,21 @@
           const prev = parseInt(loadStr(KEY_FIND_TOGGLE, "0"), 10) || 0;
           const next = (prev + 1) % 2;
           saveStr(KEY_FIND_TOGGLE, String(next));
-          if (next === 0) return ["ES02"];
-          return ["ES02", "ES02"];
+          const label = extractorTypeLabel(currentExtractorType());
+          if (next === 0) return [label];
+          return [label, label];
         }
         async function selectDevice(dev) {
+          const type = normalizeExtractorType((dev && dev.type) || currentExtractorType());
+          syncExtractorUiType(type);
           const name = dev && dev.name ? String(dev.name) : "";
           const addr = dev && dev.addr ? String(dev.addr) : "";
+          saveStr(KEY_TYPE, type);
           if (name) saveStr(KEY_NAME, name);
           if (addr) saveStr(KEY_ADDR, addr);
           const r = await apiJson("/api/extractor/select", {
             method: "POST",
-            body: JSON.stringify({ addr, name })
+            body: JSON.stringify({ extractor_type: type, prefix: extractorTypePrefix(type), addr, name })
           });
           if (!r || !r.ok) return { ok: false, error: (r && r.error) ? r.error : "select failed" };
           return { ok: true };
@@ -5397,10 +5481,12 @@
             name: String((d && d.name) ? d.name : ""),
             addr: String((d && d.addr) ? d.addr : ""),
             rssi: (d && typeof d.rssi === "number") ? d.rssi : null,
+            type: normalizeExtractorType((d && d.type) || currentExtractorType()),
           })).filter((d) => d.name || d.addr);
         }
         function renderResults(found) {
           const devices = normDeviceList(found);
+          refreshExtractorLabels(currentExtractorType());
           saveStr(KEY_LAST_SCAN, JSON.stringify(devices.map((d) => d.name || d.addr)));
           saveStr(KEY_LAST_SCAN_DEVICES, JSON.stringify(devices));
           saveStr(KEY_LAST_SCAN_VALID, "1");
@@ -5472,7 +5558,12 @@
         btnFind.addEventListener("click", async () => {
           btnFind.disabled = true;
           try {
-            const r = await apiJson("/api/extractor/scan", { method: "POST", body: JSON.stringify({ scan_ms: 4000 }) });
+            const type = currentExtractorType();
+            refreshExtractorLabels(type);
+            const r = await apiJson("/api/extractor/scan", {
+              method: "POST",
+              body: JSON.stringify({ scan_ms: 4000, extractor_type: type, prefix: extractorTypePrefix(type) })
+            });
             if (r && r.ok && Array.isArray(r.devices)) renderResults(r.devices);
             else renderResults(mockFind());
           } finally {
@@ -5485,6 +5576,7 @@
           showSearch();
         });
         (async () => {
+          refreshExtractorLabels(currentExtractorType());
           try { await syncExtractorBindingFromDevice(); } catch (_) {}
           const cur = loadStr(KEY_NAME, "");
           const view = loadStr(KEY_VIEW, "");
