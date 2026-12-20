@@ -48,7 +48,7 @@
       --bad:#ff5a7a;
       --good:#53f2c2;
 
-      /* Wave cloth (three.js) */
+      /* Wave cloth (WebGL) */
       --wave-tint: #e8eaf6;
       /* Higher = more visible wave. Keep below ~0.6 to avoid "neon/glow". */
       --wave-alpha: 0.42;
@@ -113,7 +113,7 @@
       100%{ background-position: 0% 50%; }
     }
 
-    /* Three.js background canvas */
+    /* WebGL background canvas */
     #bg3d{
       position:fixed;
       inset:0;

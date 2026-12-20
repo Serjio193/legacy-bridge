@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Wave lifecycle test</title>
+  <link rel="stylesheet" href="../ui/styles.css">
+</head>
+<body>
+  <canvas id="bg3d" aria-hidden="true"></canvas>
+  <output style="position:relative;z-index:5">Testing WebGL…</output>
+  <script src="../ui/wave.js"></script>
+  <script>
+    // Open this file in a visible browser tab. Exercise the real GPU resources
+    // synchronously so the drawing buffer is read before the browser clears it.
+    function check(ok, message) {
+      if (!ok) throw new Error(message);
+    }
+
+    function checkFrame() {
+      const canvas = document.getElementById("bg3d");
+      const gl = canvas.getContext("webgl2") || canvas.getContext("webgl");
+      check(gl && !gl.isContextLost(), "WebGL unavailable");
+      check(gl.getParameter(gl.CURRENT_PROGRAM), "Missing wave program");
+      const pixels = new Uint8Array(canvas.width * canvas.height * 4);
+      gl.readPixels(0, 0, canvas.width, canvas.height, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
+      check(gl.getError() === gl.NO_ERROR, "WebGL drawing error");
+      check(pixels.some(value => value > 0), "Empty frame");
+      return gl;
+    }
+
+    function test() {
+      check(!document.hidden, "Run in a visible tab");
+      // The first script's frame may already have been presented.
+      window.dispatchEvent(new Event("alb-theme"));
+      let gl = checkFrame();
+      for (let cycle = 0; cycle < 3; cycle++) {
+        const canLose = gl.getExtension("WEBGL_lose_context");
+        window.dispatchEvent(new Event("pagehide"));
+        if (canLose) {
+          check(gl.isContextLost(), "Context still active after pagehide");
+        } else {
+          check(!gl.getParameter(gl.CURRENT_PROGRAM), "Program still active after pagehide");
+          check(gl.drawingBufferWidth === 1 && gl.drawingBufferHeight === 1, "Buffer still allocated");
+        }
+        window.dispatchEvent(new Event("resize"));
+        window.dispatchEvent(new Event("pageshow"));
+        gl = checkFrame();
+      }
+    }
+
+    const result = document.querySelector("output");
+    try {
+      test();
+      result.textContent = "PASS — wave rendered after three hide/show cycles";
+    } catch (error) {
+      result.textContent = "FAIL — " + error.message;
+      throw error;
+    }
+  </script>
+</body>
+</html>
